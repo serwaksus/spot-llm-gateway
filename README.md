@@ -1,6 +1,6 @@
-# Spot LLM Gateway (`v6.9.0`) — Frontier MoE Inference на Fractional Blackwell Spot за $0.67/ч
+# Spot GPU LLM Gateway (`v6.9.0`): ~115 tok/s на Blackwell за $0.67/ч
 
-> **Инженерный кейс и production-стек:** автономный Always-Free шлюз (`e2-micro`, **$0/мес**) + Spot GPU оркестратор + высокоскоростной DirectPath gRPC загрузчик весов (**8.04 GiB/s**) + Zero-Amnesia / Coding Harness + 18 бесплатных Cloud MCP инструментов для запуска полноразмерных 384-экспертных MoE-моделей (`DeepSeek-V4.1-Flash-1214` + `DSpark-32`) внутри бюджета **≤ $100/мес** при **$0/ч в простое**.
+> **Инженерный кейс и production-стек:** управляющий шлюз (`e2-micro`, $0/мес в простое) + Spot GPU оркестратор + DirectPath gRPC загрузчик весов (**2.37 GiB/s в среднем**, пик **8.04 GiB/s**) + Zero-Amnesia / Coding Harness + 18 локальных CPU MCP-инструментов для запуска 384-экспертных MoE-моделей (`DeepSeek-V4.1-Flash-1214` + `DSpark-32`) на половинном Blackwell (`$0.6696/ч` активной работы, `$0/ч` в простое, бюджет **≤ $100/мес**).
 
 ---
 
@@ -26,9 +26,9 @@
 
 ```mermaid
 flowchart LR
-    C["IDE / CLI / Coding Agents"] --> GW["Always-Free Gateway (e2-micro, $0/mo)\nwake_proxy_v5.py (v6.9.0)"]
+    C["IDE / CLI / Coding Agents"] --> GW["Control-Plane Gateway (e2-micro, $0/mo)\nwake_proxy_v5.py (v6.9.0)"]
 
-    subgraph P1["$0 Cloud MCP Plane (0 GPU wake)"]
+    subgraph P1["CPU MCP Plane (0 GPU wake)"]
         MCP["18 CPU Tools (/mcp)\ndiff_audit · json_toml_query\ncalc_verify · pinpoint_error · validate_syntax"]
     end
 
@@ -36,9 +36,9 @@ flowchart LR
         QH["5-Slot SQLite MLA KV Ring\n/compact 98%+ KV Parity\nPHOTON-L2 · Pre-Commit Guard v4\nAST Prompt Auto-Tester · Loop Guard"]
     end
 
-    subgraph P3["Autonomous Spot GPU Plane ($0/hr idle)"]
+    subgraph P3["Spot GPU Worker Plane ($0.67/hr active · $0/hr idle)"]
         ORCH["Wake-on-Demand & <2s Failover\ncatch_cheap_spot.py\nLock-Screen Sleep (macOS Swift + Win PS1)"]
-        PULL["gcs-fast-pull v3 (Go gRPC DirectPath)\nPeak 8.04 GiB/s · 241.55 GiB in 102s"]
+        PULL["gcs-fast-pull v3 (Go gRPC DirectPath)\n241.55 GiB in 102s (2.37 GiB/s avg, 8.04 GiB/s peak)"]
         GPU1["Primary Spot Node\nBlackwell MIG / 96GB ($0.67–$1.16/hr)"]
         GPU2["Auto-Failover Spot Node\nCross-region hot standby (<2s switch)"]
         ORCH --> GPU1
@@ -55,14 +55,14 @@ flowchart LR
 
 ## Ключевые инженерные подсистемы
 
-### 1. Always-Free Gateway & Spot Orchestrator (`wake_proxy_v5.py`, `deploy/catch_cheap_spot.py`)
+### 1. Control-Plane Gateway & Spot Orchestrator (`wake_proxy_v5.py`, `deploy/catch_cheap_spot.py`)
 - **Wake-on-Demand + `<2s` cross-region failover:** проксирует OpenAI-совместимый `/v1/chat/completions`, поднимает остановленную Spot VM по первому запросу и мгновенно переключается на резервную ноду при Spot stockout.
 - **Автономный охотник за дешёвым Spot (`deploy/catch_cheap_spot.py`):** фоново мониторит зоны с минимальным тарифом, сидирует региональный бакет и проверяет готовность по GCE metadata (`seed-status=SEED_OK`) даже при compute-only OAuth scope.
 - **Мгновенный сон при блокировке экрана (`POST /sleep?only_if_idle=1`):** нативные клиенты для macOS ([mac_lock_watcher.swift](./deploy/mac_lock_watcher.swift)) и Windows ([install_win_lock_sleep.ps1](./deploy/install_win_lock_sleep.ps1)) усыпляют GPU в секунду нажатия `Cmd+Ctrl+Q` / `Win+L`, если нет активного запроса.
 
 ### 2. `gcs-fast-pull v3` — DirectPath gRPC загрузчик весов (`deploy/gcs-fast-pull/main.go`)
 - Написан на Go с пулом `pool=16` gRPC DirectPath соединений, `64` воркерами и тюнингом `vm.dirty_ratio`.
-- Живой результат на `NVMe RAID0`: пиковая скорость **`8.04 GiB/s` (`69 Gbps`)**, полная выкачка **`241.55 GiB` за `102.0 с`** (`avg 2.37 GiB/s`, `3869/3869` чанков, **−70 сек** на каждый холодный старт).
+- Живой результат на `NVMe RAID0`: полная выкачка **`241.55 GiB` за `102.0 с`** — **`2.37 GiB/s` в среднем** (пиковая скорость в отдельном интервале **`8.04 GiB/s` / `69 Gbps`**, `3869/3869` чанков, **−70 сек** на каждый холодный старт).
 
 ### 3. Zero-Amnesia, 5-Slot SQLite MLA KV Ring & `/compact` 98%+ KV Parity
 - **Ограниченное 5-слотовое LRU-кольцо в SQLite (`ds41_ring_0..4.bin`):** автоматически сохраняет (`~50 мс`) и восстанавливает (`~20 мс`) до 5 параллельных вкладок IDE без риска `ENOSPC` (`X-Qwen-KV-Hit: 77.8%`).
@@ -81,7 +81,7 @@ flowchart LR
 
 ```text
 .
-├── wake_proxy_v5.py                 # Always-Free Gateway v6.9.0, Zero-Amnesia, PHOTON-L2, Guard v4, 18 MCP tools
+├── wake_proxy_v5.py                 # Spot GPU Gateway v6.9.0, Zero-Amnesia, PHOTON-L2, Guard v4, 18 CPU MCP tools
 ├── test_gateway_v55.py              # 44 unit & integration tests (0 ResourceWarnings)
 ├── qwen-ctl.sh                      # CLI управления шлюзом, диагностикой, сном и метриками
 ├── BENCHMARKS.md                    # Подробные замеры Basalt v0.8.0, DirectPath gRPC и инженерные уроки
@@ -90,7 +90,7 @@ flowchart LR
 │   ├── golden_bench.py              # 18-задачный golden benchmark (код, AST, финансовые/налоговые мосты, tool-use)
 │   └── meta_optimizer.py            # Офлайн-анализатор прогонов и деградаций
 └── deploy/
-    ├── gcs-fast-pull/               # Go DirectPath gRPC puller (8.04 GiB/s peak)
+    ├── gcs-fast-pull/               # Go DirectPath gRPC puller (2.37 GiB/s avg, 8.04 GiB/s peak)
     ├── catch_cheap_spot.py          # Автономный охотник за дешёвыми Spot GPU
     ├── ds41_boot_start.sh           # Скрипт холодного старта GPU-ноды + KV ring
     ├── ds41_args.env                # Профиль параметров запуска inference-сервера
