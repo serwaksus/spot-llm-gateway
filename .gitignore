@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.env
+*.sqlite3
+*.db
+*.log
+*.bin
+*.gguf
+*.basalt
+*.safetensors
+*.zip
+*.tar.gz
+.DS_Store

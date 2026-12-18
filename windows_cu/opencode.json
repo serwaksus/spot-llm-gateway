@@ -1,0 +1,131 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "qwen-cloud": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "DeepSeek-V4.1-Flash-1214 Cloud Gateway (v6.7.0)",
+      "options": {
+        "baseURL": "https://your-gateway.example.com/v1",
+        "apiKey": "${QWEN_API_KEY}"
+      },
+      "models": {
+        "deepseek-v4.1-flash-1214": {
+          "name": "DeepSeek-V4.1-Flash-1214 Abliterated (Blackwell 96GB + Vision + DSpark)",
+          "limit": {
+            "context": 212992,
+            "output": 16384
+          },
+          "modalities": {
+            "input": ["text", "image"],
+            "output": ["text"]
+          }
+        },
+        "deepseek-v4.1-max": {
+          "name": "DeepSeek-V4.1-Flash-1214 Max (Deep Thinking + Single-Slot Sandbox Verification)",
+          "limit": {
+            "context": 212992,
+            "output": 16384
+          },
+          "modalities": {
+            "input": ["text", "image"],
+            "output": ["text"]
+          }
+        },
+        "deepseek-v4.1-fast": {
+          "name": "DeepSeek-V4.1-Flash-1214 Fast (No-Think Instant Mode)",
+          "limit": {
+            "context": 212992,
+            "output": 16384
+          },
+          "modalities": {
+            "input": ["text", "image"],
+            "output": ["text"]
+          }
+        },
+        "qwen-apex": {
+          "name": "Qwen Apex (Alias -> DeepSeek-V4.1-Flash-1214)",
+          "limit": {
+            "context": 212992,
+            "output": 16384
+          },
+          "modalities": {
+            "input": ["text", "image"],
+            "output": ["text"]
+          }
+        },
+        "qwen-titan": {
+          "name": "Qwen Titan (Alias -> DeepSeek-V4.1-Flash-1214)",
+          "limit": {
+            "context": 212992,
+            "output": 16384
+          },
+          "modalities": {
+            "input": ["text", "image"],
+            "output": ["text"]
+          }
+        },
+        "qwen4-35b-abliterated": {
+          "name": "Qwen4-35B (Alias -> DeepSeek-V4.1-Flash-1214)",
+          "limit": {
+            "context": 212992,
+            "output": 16384
+          },
+          "modalities": {
+            "input": ["text", "image"],
+            "output": ["text"]
+          }
+        },
+        "qwen4-35b-auto": {
+          "name": "Qwen4-35B Auto (Alias -> DeepSeek-V4.1-Flash-1214)",
+          "limit": {
+            "context": 212992,
+            "output": 16384
+          },
+          "modalities": {
+            "input": ["text", "image"],
+            "output": ["text"]
+          }
+        },
+        "qwen4-35b-ultra": {
+          "name": "Qwen4-35B Ultra (Alias -> DeepSeek-V4.1-Flash-1214 Verified)",
+          "limit": {
+            "context": 212992,
+            "output": 16384
+          },
+          "modalities": {
+            "input": ["text", "image"],
+            "output": ["text"]
+          }
+        }
+      }
+    }
+  },
+  "model": "qwen-cloud/deepseek-v4.1-flash-1214",
+  "small_model": "qwen-cloud/deepseek-v4.1-fast",
+  "mcp": {
+    "qwen-super-harness": {
+      "type": "local",
+      "command": [
+        "python",
+        "C:\\qwen-cu\\windows_cu\\super_harness_mcp.py"
+      ],
+      "enabled": true
+    },
+    "win-computer-use": {
+      "type": "local",
+      "command": [
+        "python",
+        "C:\\qwen-cu\\windows_cu\\win_cu_mcp.py"
+      ],
+      "enabled": true
+    },
+    "qwen-cloud-brain": {
+      "type": "remote",
+      "url": "https://your-gateway.example.com/mcp",
+      "headers": {
+        "Authorization": "Bearer {env:QWEN_API_KEY}"
+      },
+      "enabled": true
+    }
+  }
+}
