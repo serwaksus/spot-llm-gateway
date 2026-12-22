@@ -1,5 +1,7 @@
 # Spot GPU LLM Gateway (`v6.9.0`): ~115 tok/s на Blackwell за $0.67/ч
 
+[![M8ven Publisher](https://m8ven.ai/badge/mcp/serwaksus-spot-llm-gateway-vvu84e?v=5400d913669af83b236f94811c664523&variant=verified)](https://m8ven.ai/mcp/serwaksus-spot-llm-gateway-vvu84e?s=readme)
+
 > **Инженерный кейс и production-стек:** управляющий шлюз (`e2-micro`, $0/мес в простое) + Spot GPU оркестратор + DirectPath gRPC загрузчик весов (**2.37 GiB/s в среднем**, пик **8.04 GiB/s**) + Zero-Amnesia / Coding Harness + 18 локальных CPU MCP-инструментов для запуска 384-экспертных MoE-моделей (`DeepSeek-V4.1-Flash-1214` + `DSpark-32`) на половинном Blackwell (`$0.6696/ч` активной работы, `$0/ч` в простое, бюджет **≤ $100/мес**).
 
 ---
