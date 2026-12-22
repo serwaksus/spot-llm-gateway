@@ -16,8 +16,8 @@ import argparse
 import json
 import os
 import sys
-import urllib.request
 from pathlib import Path
+from gateway_http import open_gateway_request, gateway_base
 
 from super_harness_mcp import TOOLS, handle_tool, tool_repo_map, tool_verify_gate, _load_gw_key
 
@@ -40,7 +40,7 @@ def main():
     if not api_key:
         print("ERROR: Set QWEN_API_KEY or create ~/.config/qwen4-gateway/api_key", file=sys.stderr)
         sys.exit(2)
-    gw_url = os.environ.get("QWEN_GATEWAY_URL", "https://your-gateway.example.com")
+    gw_url = gateway_base(os.environ.get("QWEN_GATEWAY_URL", ""))
     repo = str(Path(args.repo).expanduser().resolve())
     rmap = tool_repo_map(repo, max_chars=5500).get("map", "")
 
@@ -57,12 +57,11 @@ def main():
     ]
 
     for turn in range(1, args.max_turns + 1):
-        req = urllib.request.Request(
-            f"{gw_url}/v1/chat/completions",
+        with open_gateway_request(
+            gw_url, "/v1/chat/completions", api_key,
             data=json.dumps({"model": args.model, "messages": messages, "tools": OPENAI_TOOLS, "temperature": 0.3}).encode("utf-8"),
-            headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
-        )
-        with urllib.request.urlopen(req, timeout=300) as resp:
+            timeout=300,
+        ) as resp:
             backend = resp.headers.get("X-Qwen-Backend", "")
             esc = resp.headers.get("X-Qwen-Escalated", "")
             data = json.loads(resp.read().decode("utf-8"))

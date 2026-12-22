@@ -19,6 +19,8 @@
    ```
 4. **`opencode.json`** — готовый конфиг для `OpenCode` на Windows (подключены `qwen-apex`, `qwen-titan`, `qwen4-35b-*` и все 3 MCP-сервера).
 
+Перед использованием задайте HTTPS-адрес своего шлюза в `QWEN_GATEWAY_URL`, а для CU — `QWEN_BASE_URL` (с `/v1`). Не копируйте реальные ключи в конфиги Git; включайте в локальный пакет `gateway_http.py`. Перенаправления запросов с ключом не поддерживаются.
+
 ## Быстрая установка (1 минута)
 ```powershell
 python -m venv "$env:USERPROFILE\qwen-cu\.venv"

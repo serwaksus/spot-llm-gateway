@@ -1173,8 +1173,9 @@ class TestGatewayV55(unittest.TestCase):
 
             # 4a. Traversal rejected (both relative ../ and absolute /tmp/...)
             bad_trav = json.dumps([{"path": "../escape.py", "old_text": "", "new_text": "x=1"}])
-            with mock.patch.object(shm, "_load_gw_key", return_value="k"), \
-                 mock.patch.object(shm.urllib.request, "urlopen", return_value=_FakeHttpResp(bad_trav)):
+            with mock.patch.dict(os.environ, {"QWEN_GATEWAY_URL": "https://gateway.example.test"}), \
+                 mock.patch.object(shm, "_load_gw_key", return_value="k"), \
+                 mock.patch.object(shm, "open_gateway_request", return_value=_FakeHttpResp(bad_trav)):
                 res_trav = shm.tool_worktree_best_of_n(td, "fix", "true", n=1)
                 self.assertFalse(res_trav["ok"])
                 self.assertIn("traversal", res_trav["errors"][0].lower())
@@ -1185,8 +1186,9 @@ class TestGatewayV55(unittest.TestCase):
             def _fake_open(*_a, **_kw):
                 call_cnt.append(1)
                 return _FakeHttpResp(good_edit)
-            with mock.patch.object(shm, "_load_gw_key", return_value="k"), \
-                 mock.patch.object(shm.urllib.request, "urlopen", side_effect=_fake_open):
+            with mock.patch.dict(os.environ, {"QWEN_GATEWAY_URL": "https://gateway.example.test"}), \
+                 mock.patch.object(shm, "_load_gw_key", return_value="k"), \
+                 mock.patch.object(shm, "open_gateway_request", side_effect=_fake_open):
                 res_ok = shm.tool_worktree_best_of_n(td, "return 2", f'"{sys.executable}" -c "import mod; assert mod.val()==2"', n=3)
                 self.assertTrue(res_ok["ok"])
                 self.assertEqual(res_ok["candidates_tried"], 1)

@@ -25,8 +25,8 @@ import subprocess
 import sys
 import tempfile
 import time
-import urllib.request
 from pathlib import Path
+from gateway_http import open_gateway_request, gateway_base
 
 # Force UTF-8 stdio on Russian Windows (prevents CP1251 mojibake & UnicodeEncodeError in zcode/OpenCode)
 for _s in (sys.stdin, sys.stdout, sys.stderr):
@@ -374,7 +374,10 @@ def tool_worktree_best_of_n(root_dir: str, task_prompt: str, verify_cmd: str, n:
     api_key = _load_gw_key()
     if not api_key:
         return {"ok": False, "error": "Missing QWEN_API_KEY (or ~/.config/qwen4-gateway/api_key)"}
-    gw_url = os.environ.get("QWEN_GATEWAY_URL", "https://your-gateway.example.com")
+    try:
+        gw_url = gateway_base(os.environ.get("QWEN_GATEWAY_URL", ""))
+    except ValueError as exc:
+        return {"ok": False, "error": str(exc)}
     n = max(1, min(int(n), 3))
     rmap = tool_repo_map(str(root), max_chars=4500).get("map", "")
     temps = [0.25, 0.72, 0.95][:n]
@@ -388,8 +391,8 @@ def tool_worktree_best_of_n(root_dir: str, task_prompt: str, verify_cmd: str, n:
                 "Return ONLY a JSON array of edits: [{\"path\": \"relative/path\", \"old_text\": \"...\", \"new_text\": \"...\"}]. "
                 "Use empty old_text ONLY when creating a new file. No markdown prose outside JSON."
             )
-            req = urllib.request.Request(
-                f"{gw_url}/v1/chat/completions",
+            with open_gateway_request(
+                gw_url, "/v1/chat/completions", api_key,
                 data=json.dumps({
                     "model": model, "temperature": temp, "max_tokens": 4096,
                     "messages": [
@@ -397,9 +400,8 @@ def tool_worktree_best_of_n(root_dir: str, task_prompt: str, verify_cmd: str, n:
                         {"role": "user", "content": f"Repo map:\n{rmap}\n\nTask:\n{task_prompt}\nVerify command: {verify_cmd}"},
                     ],
                 }).encode("utf-8"),
-                headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
-            )
-            with urllib.request.urlopen(req, timeout=240) as resp:
+                timeout=240,
+            ) as resp:
                 txt = (json.loads(resp.read().decode("utf-8"))["choices"][0]["message"].get("content") or "").strip()
             edits = _extract_json_edit_list(txt)
             if not edits:
@@ -439,11 +441,13 @@ def tool_worktree_best_of_n(root_dir: str, task_prompt: str, verify_cmd: str, n:
 TOOLS = [
     {
         "name": "repo_map",
+        "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
         "description": "Fast PageRank-ranked AST/symbol architecture map of a local repository (~1.5K tokens). Call ONCE at Turn 1 to understand the whole project immediately.",
         "inputSchema": {"type": "object", "properties": {"root_dir": {"type": "string", "default": "."}, "max_chars": {"type": "integer", "default": 6000}}},
     },
     {
         "name": "safe_edit_file",
+        "annotations": {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": False, "openWorldHint": False},
         "description": "Atomic exact/fuzzy file patcher with anti-lazy-stub guard, instant AST/ruff/JSON/TOML/YAML verification, and automatic rollback on syntax error (eliminates PowerShell quoting issues).",
         "inputSchema": {
             "type": "object",
@@ -456,6 +460,7 @@ TOOLS = [
     },
     {
         "name": "run_utf8_cmd",
+        "annotations": {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": False, "openWorldHint": True},
         "description": "Run a shell command with forced UTF-8 encoding and PowerShell -EncodedCommand (zero CP1251 mojibake and zero quote-escaping bugs!).",
         "inputSchema": {
             "type": "object",
@@ -469,11 +474,13 @@ TOOLS = [
     },
     {
         "name": "verify_gate",
+        "annotations": {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": False, "openWorldHint": True},
         "description": "Run project verification gate (auto-detects pytest/unittest/npm/cargo or runs custom test_cmd) and return structured GREEN/RED result.",
         "inputSchema": {"type": "object", "properties": {"root_dir": {"type": "string", "default": "."}, "test_cmd": {"type": "string", "default": ""}}},
     },
     {
         "name": "worktree_best_of_n",
+        "annotations": {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": False, "openWorldHint": True},
         "description": "Run up to N isolated git-worktree coding candidates sequentially (KV-cache friendly, early-exit on first GREEN), verify each, and return ONLY a verified GREEN git diff.",
         "inputSchema": {
             "type": "object",

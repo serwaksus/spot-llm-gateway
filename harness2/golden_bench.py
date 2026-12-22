@@ -17,9 +17,13 @@ import json
 import os
 import re
 import subprocess
+import shutil
+import uuid
 import sys
 import time
-import urllib.request
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "windows_cu"))
+from gateway_http import open_gateway_request
 
 GATEWAY_URL = os.environ.get("QWEN_GATEWAY_URL", "https://your-gateway.example.com")
 KEY_FILE = os.path.expanduser("~/.config/qwen4-gateway/api_key")
@@ -42,12 +46,11 @@ def call_chat(model: str, messages: list[dict], api_key: str, tools: list[dict] 
     if tools:
         body["tools"] = tools
     t0 = time.monotonic()
-    req = urllib.request.Request(
-        f"{GATEWAY_URL}/v1/chat/completions",
+    with open_gateway_request(
+        GATEWAY_URL, "/v1/chat/completions", api_key,
         data=json.dumps(body).encode("utf-8"),
-        headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
-    )
-    with urllib.request.urlopen(req, timeout=300) as resp:
+        timeout=300,
+    ) as resp:
         data = json.loads(resp.read().decode("utf-8"))
     return (data.get("choices") or [{}])[0].get("message") or {}, round(time.monotonic() - t0, 2)
 
@@ -57,14 +60,45 @@ def extract_python(text: str) -> str:
     return (m.group(1) if m else text).strip()
 
 
+# Model output is untrusted. Never execute it with the benchmark operator's
+# credentials, files, network, or interpreter. Use a preloaded local image.
+BENCH_IMAGE = "python:3.12-slim"
+
+
+def _require_bench_container() -> None:
+    if not shutil.which("docker"):
+        raise RuntimeError("Python verification requires Docker and a local python:3.12-slim image")
+    try:
+        subprocess.run(["docker", "image", "inspect", BENCH_IMAGE], check=True,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise RuntimeError("Load a trusted python:3.12-slim image into Docker before running the benchmark") from exc
+
+
 def verify_py(code: str, tests: str) -> tuple[bool, str]:
     full = code + "\n\n" + tests + "\nprint('BENCH_PY_OK')\n"
+    name = "qwen-bench-" + uuid.uuid4().hex
+    cmd = ["docker", "run", "--rm", "--name", name, "--pull", "never",
+           "--network", "none", "--read-only", "--cap-drop", "ALL",
+           "--security-opt", "no-new-privileges", "--pids-limit", "32",
+           "--memory", "128m", "--cpus", "1", "--user", "65534:65534",
+           "--tmpfs", "/tmp:rw,noexec,nosuid,size=16m", "-i",
+           "--entrypoint", "python", BENCH_IMAGE, "-I", "-B", "-"]
     try:
-        proc = subprocess.run([sys.executable, "-c", full], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=8)
+        proc = subprocess.run(cmd, input=full.encode("utf-8"), stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, timeout=15)
         out = (proc.stdout + proc.stderr).decode("utf-8", "replace")
         return (proc.returncode == 0 and "BENCH_PY_OK" in out), out.strip()[-240:]
-    except Exception as e:
-        return False, str(e)
+    except subprocess.TimeoutExpired:
+        # Killing the client is not sufficient to stop a container.
+        try:
+            subprocess.run(["docker", "rm", "-f", name], stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, check=True, timeout=5)
+        except (OSError, subprocess.SubprocessError):
+            return False, "Container timed out; cleanup could not be verified"
+        return False, "Isolated verification timed out"
+    except OSError:
+        return False, "Docker unavailable; model code was not executed"
 
 
 TASKS = [
@@ -566,33 +600,25 @@ def _verify_partial_edit_batcher(msg: dict) -> bool:
         if not old_s or old_s not in src:
             return False
         src = src.replace(old_s, new_s, 1)
-    ns = {}
-    try:
-        exec(compile(src, "batcher.py", "exec"), ns, ns)
-        b = ns["Batcher"](2)
-        if b.push("a") is not None:
-            return False
-        if b.push("b") != ["a", "b"]:
-            return False
-        if b.push("c") is not None:
-            return False
-        if b.push("d") != ["c", "d"]:
-            return False
-        return True
-    except Exception:
-        return False
+    # The same isolated behavioral gate handles patches as normal code.
+    tests = """
+b = Batcher(2)
+assert b.push("a") is None
+assert b.push("b") == ["a", "b"]
+assert b.push("c") is None
+assert b.push("d") == ["c", "d"]
+"""
+    ok, _ = verify_py(src, tests)
+    return ok
+
 
 
 def run_benchmark(model: str, system_extra: str = "", suite: str = "core") -> dict:
+    _require_bench_container()  # fail before requesting paid GPU work
     api_key = load_api_key()
     try:
-        wreq = urllib.request.Request(
-            f"{GATEWAY_URL}/wake?wait=1",
-            data=b"",
-            method="POST",
-            headers={"Authorization": f"Bearer {api_key}"},
-        )
-        with urllib.request.urlopen(wreq, timeout=300) as wr:
+        with open_gateway_request(GATEWAY_URL, "/wake?wait=1", api_key,
+                                  data=b"", method="POST", timeout=300) as wr:
             wr.read()
     except Exception:
         pass

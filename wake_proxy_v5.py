@@ -5683,6 +5683,7 @@ def query_structured_config(content: str, fmt: str = "auto", path: str = "") -> 
 MCP_TOOLS = [
     {
         "name": "web_search",
+        "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": True},
         "description": "Search live web, StackOverflow, GitHub repositories, Hacker News, PyPI/npm packages, or Wikipedia (EN/RU). Fast and free ($0), does not wake GPU.",
         "inputSchema": {
             "type": "object",
@@ -5696,6 +5697,7 @@ MCP_TOOLS = [
     },
     {
         "name": "fetch_url",
+        "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": True},
         "description": "Fetch a web page, API documentation, GitHub README, or RFC and return clean extracted text.",
         "inputSchema": {
             "type": "object",
@@ -5708,6 +5710,7 @@ MCP_TOOLS = [
     },
     {
         "name": "memory_save",
+        "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": False},
         "description": "Save a persistent project fact, convention, decision, or solved bug to SQLite FTS5 episodic memory.",
         "inputSchema": {
             "type": "object",
@@ -5717,6 +5720,7 @@ MCP_TOOLS = [
     },
     {
         "name": "memory_search",
+        "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
         "description": "Search persistent SQLite FTS5 episodic memory (empty query returns latest entries).",
         "inputSchema": {
             "type": "object",
@@ -5725,11 +5729,13 @@ MCP_TOOLS = [
     },
     {
         "name": "memory_delete",
+        "annotations": {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": True, "openWorldHint": False},
         "description": "Delete an outdated memory entry by numeric id.",
         "inputSchema": {"type": "object", "properties": {"id": {"type": "integer"}}, "required": ["id"]},
     },
     {
         "name": "run_sandbox",
+        "annotations": {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": False, "openWorldHint": True},
         "description": "Run a self-contained snippet in an isolated resource-limited sandbox (Python 3, Node.js, Bash, or SQLite :memory:).",
         "inputSchema": {
             "type": "object",
@@ -5742,6 +5748,7 @@ MCP_TOOLS = [
     },
     {
         "name": "ast_outline",
+        "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
         "description": "Extract a compact AST Repo-Map (imports, classes, method signatures, line numbers) from source code to maximize context sharpness.",
         "inputSchema": {
             "type": "object",
@@ -5754,6 +5761,7 @@ MCP_TOOLS = [
     },
     {
         "name": "recall_checkpoint",
+        "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
         "description": "Search raw pre-compaction dialogue archives saved by Zero-Amnesia gateway ($0, never wakes GPU). Empty query lists checkpoints or messages in a checkpoint.",
         "inputSchema": {
             "type": "object",
@@ -5766,6 +5774,7 @@ MCP_TOOLS = [
     },
     {
         "name": "get_archived_message",
+        "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
         "description": "Retrieve the exact verbatim raw message/log (or grep matching lines) from a pre-compaction checkpoint by checkpoint_id and msg_idx ($0, never wakes GPU).",
         "inputSchema": {
             "type": "object",
@@ -5781,6 +5790,7 @@ MCP_TOOLS = [
     },
     {
         "name": "get_tool_blob",
+        "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
         "description": "Retrieve full raw text (or grep matching lines) of a stale tool output or superseded file read folded by the gateway ($0, never wakes GPU).",
         "inputSchema": {
             "type": "object",
@@ -5795,6 +5805,7 @@ MCP_TOOLS = [
     },
     {
         "name": "validate_syntax",
+        "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
         "description": "Instant <20ms syntax validator for Python, JSON, TOML, YAML, JavaScript, Bash, or SQLite ($0, never wakes GPU). Use before saving/running generated code or configs.",
         "inputSchema": {
             "type": "object",
@@ -5807,6 +5818,7 @@ MCP_TOOLS = [
     },
     {
         "name": "lesson_save",
+        "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": False},
         "description": "Save a concise post-mortem lesson (pitfall -> verified fix) into Harness² Episodic Memory ($0, never wakes GPU). Automatically recalled on Turn-1 of future tasks in the same scope!",
         "inputSchema": {
             "type": "object",
@@ -5821,6 +5833,7 @@ MCP_TOOLS = [
     },
     {
         "name": "lesson_search",
+        "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": False},
         "description": "Search Harness² Episodic Post-Mortem Lessons for known pitfalls and verified fixes ($0, never wakes GPU).",
         "inputSchema": {
             "type": "object",
@@ -5833,11 +5846,13 @@ MCP_TOOLS = [
     },
     {
         "name": "harness_rules_list",
+        "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
         "description": "List active Harness² self-evolved rules and live telemetry counters ($0, never wakes GPU).",
         "inputSchema": {"type": "object", "properties": {}},
     },
     {
         "name": "pinpoint_error",
+        "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": False},
         "description": "Deterministically extract exact failing file:line and exception from any traceback/pytest/compiler log and cross-check Harness² episodic lessons ($0, <5ms, never wakes GPU).",
         "inputSchema": {
             "type": "object",
@@ -5850,6 +5865,7 @@ MCP_TOOLS = [
     },
     {
         "name": "calc_verify",
+        "annotations": {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": False, "openWorldHint": True},
         "description": "Exact Decimal/Fraction financial, tax, and mathematical calculation verifier in an isolated Python sandbox ($0, <25ms, never wakes GPU).",
         "inputSchema": {
             "type": "object",
@@ -5861,6 +5877,7 @@ MCP_TOOLS = [
     },
     {
         "name": "diff_audit",
+        "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
         "description": "Audit a before/after code change: unified diff stats, added/removed Python AST symbols, lazy stubs, git conflict markers, syntax & ruff check ($0, <10ms, never wakes GPU).",
         "inputSchema": {
             "type": "object",
@@ -5874,6 +5891,7 @@ MCP_TOOLS = [
     },
     {
         "name": "json_toml_query",
+        "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
         "description": "Parse JSON/TOML/YAML config and extract a value by dot/bracket path (e.g. `tool.ruff.select` or `items[0].name`) ($0, <5ms, never wakes GPU).",
         "inputSchema": {
             "type": "object",

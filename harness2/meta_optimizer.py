@@ -19,18 +19,13 @@ import argparse
 import json
 import os
 import re
-import urllib.request
 
-from golden_bench import GATEWAY_URL, call_chat, load_api_key, run_benchmark
+from golden_bench import GATEWAY_URL, call_chat, load_api_key, run_benchmark, open_gateway_request, _require_bench_container
 
 
 def gw_request(path: str, api_key: str, method: str = "GET", payload: dict | None = None) -> dict:
     data = json.dumps(payload).encode("utf-8") if payload is not None else None
-    headers = {"Authorization": f"Bearer {api_key}"}
-    if data is not None:
-        headers["Content-Type"] = "application/json"
-    req = urllib.request.Request(f"{GATEWAY_URL}{path}", data=data, headers=headers, method=method)
-    with urllib.request.urlopen(req, timeout=60) as resp:
+    with open_gateway_request(GATEWAY_URL, path, api_key, data=data, method=method, timeout=60) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
 
@@ -81,6 +76,8 @@ def main():
     ap.add_argument("--min-delta", type=float, default=0.0, help="Minimum pass@1 improvement to promote")
     args = ap.parse_args()
 
+    if not args.dry_run:
+        _require_bench_container()
     api_key = load_api_key()
     fw = gw_request("/harness2/flywheel?limit=40", api_key)
     events, pairs = fw.get("events") or [], fw.get("pairs") or []

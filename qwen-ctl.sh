@@ -3,6 +3,10 @@
 set -euo pipefail
 
 BASE="${QWEN_GATEWAY_URL:-https://your-gateway.example.com}"
+SCRIPT_DIR="$(cd -- "$(dirname -- "$0")" && pwd)"
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$SCRIPT_DIR/windows_cu" python3 -c 'import sys; from gateway_http import gateway_base; gateway_base(sys.argv[1])' "$BASE"
+# Ignore .curlrc: no implicit redirects or insecure TLS options.
+gateway_curl() { command curl -q --proto '=https' --proto-redir '=https' --max-redirs 0 "$@"; }
 KEY="${QWEN_API_KEY:-}"
 if [ -z "$KEY" ] && [ -f "$HOME/.config/qwen4-gateway/api_key" ]; then
   KEY="$(tr -d '\r\n' < "$HOME/.config/qwen4-gateway/api_key")"
@@ -15,39 +19,39 @@ CMD="${1:-status}"
 
 case "$CMD" in
   status)
-    curl -sS -H "Authorization: Bearer $KEY" "$BASE/status" | python3 -m json.tool
+    gateway_curl -sS -H "Authorization: Bearer $KEY" "$BASE/status" | python3 -m json.tool
     ;;
   wake)
     WAIT="${2:-0}"
-    curl -sS -X POST -H "Authorization: Bearer $KEY" "$BASE/wake?wait=$WAIT" | python3 -m json.tool
+    gateway_curl -sS -X POST -H "Authorization: Bearer $KEY" "$BASE/wake?wait=$WAIT" | python3 -m json.tool
     ;;
   sleep)
-    curl -sS -X POST -H "Authorization: Bearer $KEY" "$BASE/sleep" | python3 -m json.tool
+    gateway_curl -sS -X POST -H "Authorization: Bearer $KEY" "$BASE/sleep" | python3 -m json.tool
     ;;
   models)
-    curl -sS -H "Authorization: Bearer $KEY" "$BASE/v1/models" | python3 -m json.tool
+    gateway_curl -sS -H "Authorization: Bearer $KEY" "$BASE/v1/models" | python3 -m json.tool
     ;;
   search)
     shift
     Q=$(python3 -c 'import urllib.parse, sys; print(urllib.parse.quote(" ".join(sys.argv[1:])))' "$@")
-    curl -sS -H "Authorization: Bearer $KEY" "$BASE/search?q=$Q&n=6" | python3 -m json.tool
+    gateway_curl -sS -H "Authorization: Bearer $KEY" "$BASE/search?q=$Q&n=6" | python3 -m json.tool
     ;;
   mem-save)
     TOPIC="${2:?Usage: $0 mem-save <topic> <fact>}"
     shift 2
     FACT="$*"
     PAYLOAD=$(python3 -c 'import json, sys; print(json.dumps({"topic": sys.argv[1], "fact": sys.argv[2]}))' "$TOPIC" "$FACT")
-    curl -sS -X POST -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -d "$PAYLOAD" "$BASE/memory" | python3 -m json.tool
+    gateway_curl -sS -X POST -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -d "$PAYLOAD" "$BASE/memory" | python3 -m json.tool
     ;;
   mem-search)
     shift || true
     Q=$(python3 -c 'import urllib.parse, sys; print(urllib.parse.quote(" ".join(sys.argv[1:])))' "$@")
-    curl -sS -H "Authorization: Bearer $KEY" "$BASE/memory?q=$Q&n=8" | python3 -m json.tool
+    gateway_curl -sS -H "Authorization: Bearer $KEY" "$BASE/memory?q=$Q&n=8" | python3 -m json.tool
     ;;
   diag)
     GCLOUD="${GCLOUD_BIN:-$HOME/.local/share/google-cloud-sdk/bin/gcloud}"
     echo "=== GATEWAY /status ==="
-    STATUS_JSON=$(curl -sS -H "Authorization: Bearer $KEY" "$BASE/status")
+    STATUS_JSON=$(gateway_curl -sS -H "Authorization: Bearer $KEY" "$BASE/status")
     echo "$STATUS_JSON" | python3 -m json.tool
     echo "=== GATEWAY RECENT DIAGNOSTICS (DS41 / CLIENT_DIAG / COMPACTION / LOOP GUARD / SYNTAX-GUARD) ==="
     "$GCLOUD" compute ssh qwen-gateway --zone=us-central1-a --project=my-gcp-project --command='

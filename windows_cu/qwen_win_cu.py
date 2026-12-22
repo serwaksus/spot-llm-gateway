@@ -11,8 +11,9 @@ Examples on Windows:
   python qwen_win_cu.py --mode desktop --goal "Открой Блокнот и напиши Привет из Qwen4"
   python qwen_win_cu.py --mode browser --url "https://example.com" --goal "Найди ссылку More information и открой её" --visible
 """
-import argparse, base64, io, json, math, os, re, subprocess, sys, time, urllib.request
+import argparse, base64, io, json, math, os, re, subprocess, sys, time
 from PIL import Image, ImageChops, ImageDraw, ImageFont
+from gateway_http import open_gateway_request
 
 BASE_URL = os.environ.get("QWEN_BASE_URL", "https://your-gateway.example.com/v1")
 API_KEY = os.environ.get("QWEN_API_KEY", "")
@@ -282,15 +283,11 @@ def call_qwen_planner(messages: list[dict], max_tokens: int = 1024) -> tuple[dic
         "model": MODEL, "messages": messages, "tools": CU_TOOLS,
         "temperature": 0.2, "max_tokens": max_tokens, "reasoning_budget_tokens": 384,
     }
-    req = urllib.request.Request(
-        f"{BASE_URL.rstrip('/')}/chat/completions",
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Authorization": f"Bearer {API_KEY}", "Content-Type": "application/json"},
-    )
     if not API_KEY:
         raise RuntimeError("QWEN_API_KEY environment variable is not set")
     t0 = time.time()
-    with urllib.request.urlopen(req, timeout=240) as r:
+    with open_gateway_request(BASE_URL, "/chat/completions", API_KEY,
+                              data=json.dumps(payload).encode("utf-8"), timeout=240) as r:
         d = json.loads(r.read())
     return d, round(time.time() - t0, 2)
 
